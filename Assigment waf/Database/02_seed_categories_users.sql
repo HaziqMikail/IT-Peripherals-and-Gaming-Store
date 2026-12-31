@@ -1,2 +1,0 @@
--- 02_seed_categories_users.sql
--- Seed categories, admin account, and sample customer

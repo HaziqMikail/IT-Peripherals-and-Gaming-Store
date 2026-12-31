@@ -1,6 +1,6 @@
 ﻿# Online Shop: IT Peripherals and Gaming Products
 
-An online shopping web application built with ASP.NET Core MVC and SQL Server. Customers can browse IT peripherals and gaming accessories, manage a shopping cart, and place simulated orders. Administrators can manage products, view orders, and monitor low stock.
+An online shopping web application built with ASP.NET Core MVC and SQL Server. Customers can browse IT peripherals and gaming accessories, manage a shopping cart, and place simulated orders. Administrators can manage products, view orders, and check low stock.
 
 Developed for ISB42403 & ISB46103 Web Application Development & Framework (UniKL MIIT, Semester OCT 2026).
 
@@ -39,15 +39,15 @@ Developed for ISB42403 & ISB46103 Web Application Development & Framework (UniKL
 
 **Administrator**
 
-- Create, edit, and delete products (server-side validation)
+- Create, edit, and delete products, with server-side validation
 - View all customer orders
 - View a low-stock report
 - Protected by role-based authorization, including direct URL access
 
 **Business features**
 
-- Gaming setup bundles: a discount when a keyboard, mouse, and headset are bought together
-- Low-stock alerts and restock requests for administrators
+- **Gaming setup bundles:** a discount when a keyboard, mouse, and headset are bought together
+- **Low-stock alerts:** administrators see products below a stock threshold and can record restock requests
 
 ---
 
@@ -64,7 +64,7 @@ Developed for ISB42403 & ISB46103 Web Application Development & Framework (UniKL
 ## Technology Stack
 
 - ASP.NET Core MVC (.NET 8)
-- Entity Framework Core / ADO.NET (see [Notes and Limitations](#notes-and-limitations))
+- Entity Framework Core or ADO.NET (to be confirmed with the lecturer)
 - Microsoft SQL Server
 - Razor Views with Bootstrap 5
 - Cookie authentication with role-based authorization
@@ -76,22 +76,69 @@ Developed for ISB42403 & ISB46103 Web Application Development & Framework (UniKL
 
 ```
 ShopApp/
-├── Controllers/        Request handling for each feature area
-├── Models/             Database entities (Category, Product, Order, OrderItem, AppUser)
-├── ViewModels/         Data shaped for forms and pages, with validation attributes
-├── Services/           Cart, order, and password logic
-├── Helpers/            Session extension methods
-├── Data/               Database context or repository
-├── Views/              Razor views, including Shared layout and partial views
+├── Controllers/
+│   ├── HomeController.cs           Home page, featured products
+│   ├── ProductController.cs        Catalogue, search/filter/sort, details
+│   ├── CartController.cs           Add, update, remove cart items
+│   ├── CheckoutController.cs       Checkout form, simulated payment
+│   ├── OrderController.cs          Confirmation, order history
+│   ├── AccountController.cs        Register, login, logout
+│   └── AdminController.cs          Products, orders, low stock (Admin only)
+│
+├── Models/
+│   ├── Category.cs
+│   ├── Product.cs
+│   ├── Order.cs
+│   ├── OrderItem.cs
+│   ├── AppUser.cs
+│   ├── RegisterViewModel.cs
+│   ├── LoginViewModel.cs
+│   ├── CheckoutViewModel.cs
+│   └── ProductFormViewModel.cs
+│
+├── Views/
+│   ├── Shared/
+│   │   ├── _Layout.cshtml          Navbar, footer, Bootstrap
+│   │   ├── _ProductCard.cshtml     Reusable product card (partial view)
+│   │   └── Error.cshtml
+│   ├── Home/
+│   │   └── Index.cshtml
+│   ├── Product/
+│   │   ├── Index.cshtml
+│   │   └── Details.cshtml
+│   ├── Cart/
+│   │   └── Index.cshtml
+│   ├── Checkout/
+│   │   ├── Index.cshtml
+│   │   └── Confirmation.cshtml
+│   ├── Order/
+│   │   └── History.cshtml
+│   ├── Account/
+│   │   ├── Register.cshtml
+│   │   └── Login.cshtml
+│   ├── Admin/
+│   │   ├── Products.cshtml
+│   │   ├── ProductForm.cshtml      Create and edit
+│   │   ├── Orders.cshtml
+│   │   └── LowStock.cshtml
+│   ├── _ViewImports.cshtml
+│   └── _ViewStart.cshtml
+│
 ├── wwwroot/
-│   ├── css/            site.css
-│   ├── img/products/   Product images
-│   └── js/             site.js
-├── Database/           SQL scripts for tables, seed data, and stored procedures
-├── Docs/               Test cases and report notes
-├── Program.cs          Service registration and middleware pipeline
-├── appsettings.json    Local connection string
-└── appsettings.Production.json   Hosted connection string
+│   ├── css/
+│   │   └── site.css
+│   └── img/
+│       └── products/               Product images
+│
+├── Database/
+│   ├── 01_create_tables.sql
+│   ├── 02_seed_users_categories.sql
+│   ├── 03_seed_products.sql
+│   └── 04_stored_procedures.sql
+│
+├── Program.cs                      Services, session, authentication, middleware
+├── appsettings.json                Connection string
+└── README.md
 ```
 
 ---
@@ -105,9 +152,9 @@ ShopApp/
 | Table | Purpose |
 |---|---|
 | `Category` | Product categories (Keyboards, Mice, Headsets, Monitors, Gaming Accessories, etc.) |
-| `Product` | Product catalogue, with price, stock, description, and image path |
+| `Product` | Catalogue with price, stock, description, and image path |
 | `Orders` | Customer orders, with date, total, and status |
-| `OrderItem` | Products included in each order, with quantity and unit price at time of purchase |
+| `OrderItem` | Products in each order, with quantity and the unit price paid |
 | `AppUser` | Registered users and their roles |
 
 ### Schema
@@ -169,7 +216,7 @@ ShopApp/
 - Orders → OrderItem: one order has many items
 - Product → OrderItem: one product appears in many order items
 
-`UnitPrice` in `OrderItem` is stored separately from `Product.Price` so that old orders keep the price the customer paid, even if the product price changes later.
+`UnitPrice` in `OrderItem` is stored separately from `Product.Price`, so old orders keep the price the customer paid even if the product price changes later.
 
 ### Entity Relationship Diagram
 
@@ -184,10 +231,10 @@ Category 1 ───< Product 1 ───< OrderItem >─── 1 Orders >──
 
 | Procedure | Purpose |
 |---|---|
-| `usp_PlaceOrder` | Validates stock, creates an order and its items, reduces stock, and returns the new OrderId, all inside a transaction |
-| `usp_GetLowStockProducts` | Returns products whose stock is at or below a given threshold, for the admin low-stock report |
+| `usp_PlaceOrder` | Checks stock, creates the order and its items, reduces stock, and returns the new OrderId, all inside a transaction |
+| `usp_GetLowStockProducts` | Returns products whose stock is at or below a threshold, for the admin low-stock report |
 
-Procedures are created in `Database/04_stored_procedures.sql` and called from `Services/OrderService.cs`.
+Procedures are created in `Database/04_stored_procedures.sql` and called from the controllers.
 
 ---
 
@@ -202,14 +249,13 @@ Procedures are created in `Database/04_stored_procedures.sql` and called from `S
 
 ### Steps
 
-1. Clone or download the repository.
+1. Clone or download the project.
 2. Open `ShopApp.sln` in Visual Studio.
 3. Create the database by running the scripts in `Database/` in this order:
    1. `01_create_tables.sql`
-   2. `02_seed_categories_users.sql`
+   2. `02_seed_users_categories.sql`
    3. `03_seed_products.sql`
    4. `04_stored_procedures.sql`
-   5. `05_sample_queries.sql` (optional, for demo queries)
 4. Update the connection string in `appsettings.json`:
 
    ```json
@@ -225,7 +271,7 @@ Procedures are created in `Database/04_stored_procedures.sql` and called from `S
 ## Running the Project
 
 1. Press **F5** in Visual Studio, or run `dotnet run` from the project folder.
-2. Open the URL shown in the console (for example, `https://localhost:7xxx`).
+2. Open the URL shown in the console, for example `https://localhost:7xxx`.
 
 ---
 
@@ -236,31 +282,33 @@ Procedures are created in `Database/04_stored_procedures.sql` and called from `S
 | Admin | admin@shop.local | Admin@123 |
 | Customer | customer@shop.local | Customer@123 |
 
-Change these passwords before submitting to any public hosting.
+Change these passwords before the hosted version is submitted.
 
 ---
 
 ## Testing
 
-Test cases are in `Docs/TestCases.docx`. They cover:
+Test cases cover:
 
-- **Normal cases:** registration, login, adding to cart, checkout, viewing order history
-- **Invalid cases:** empty required fields, negative price, checkout with quantity above stock
-- **Unauthorised cases:** customer accessing admin URLs directly, anonymous user opening the cart
+- **Normal:** registration, login, adding to cart, checkout, viewing order history
+- **Invalid:** empty required fields, negative price, checkout with quantity above stock
+- **Unauthorised:** customer accessing admin URLs directly, anonymous user opening the cart
+
+Each test records the test ID, input, expected result, actual result, and pass or fail.
 
 ---
 
 ## Deployment
 
-The application is hosted on [MonsterASP.NET / Somee.com] at:
+The application is hosted on **[MonsterASP.NET / Somee.com]**.
 
 **Public URL:** [insert URL here]
 
 To deploy:
 
-1. Publish the project from Visual Studio (right-click the project → Publish).
+1. Publish the project from Visual Studio (right-click the project, then Publish).
 2. Upload the database using the scripts in `Database/`, or restore a backup.
-3. Update `appsettings.Production.json` with the hosted connection string.
+3. Update `appsettings.json` with the hosted connection string.
 4. Test the public URL: browsing, customer login, admin functions, and simulated ordering.
 
 After the submission deadline, do not modify the published application or database without lecturer approval.
@@ -269,11 +317,11 @@ After the submission deadline, do not modify the published application or databa
 
 ## Notes and Limitations
 
-- **Simulated payment only.** No real payment is processed. Card fields are validated for format but never charged or stored.
+- **Simulated payment only.** No real payment is processed. Card fields are checked for format but never charged or stored.
 - **Images** are stored in `wwwroot/img/products/`, and the path is saved in `Product.ImagePath`.
-- **Session cart** is cleared when the session expires or the browser session ends.
-- **Passwords** are hashed before storage. Do not store plain-text passwords.
-- Data-access approach (EF Core or ADO.NET) must be confirmed with the lecturer.
+- **Session cart** is cleared when the session expires or the browser closes.
+- **Passwords** are hashed before storage. Plain-text passwords are never saved.
+- **Data access** (EF Core or ADO.NET) must be confirmed with the lecturer.
 
 ---
 
