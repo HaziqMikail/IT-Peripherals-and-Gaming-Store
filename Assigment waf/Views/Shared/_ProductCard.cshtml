@@ -1,1 +1,31 @@
-@* Partial view: reusable product card *@
+@model Product
+
+<div class="card h-100 shadow-sm" style="background-color: var(--card);">
+    <div class="card-body d-flex flex-column">
+        <span class="badge bg-secondary align-self-start mb-2">@Category.GetName(Model.CategoryId)</span>
+        <h5 class="card-title">@Model.Name</h5>
+        <p class="card-text text-muted small flex-grow-1">@Model.Description</p>
+        <p class="fw-bold fs-5 mb-2">RM @Model.Price.ToString("F2")</p>
+        <p class="small mb-3">
+            @if (Model.StockQuantity > 0)
+            {
+                <span class="text-success fw-semibold">In Stock (@Model.StockQuantity)</span>
+            }
+            else
+            {
+                <span class="text-danger fw-semibold">Out of Stock</span>
+            }
+        </p>
+        <div class="d-flex gap-2">
+            <a asp-controller="Product" asp-action="Details" asp-route-id="@Model.ProductId" class="btn btn-outline-dark btn-sm flex-grow-1">Details</a>
+            @if (Model.StockQuantity > 0)
+            {
+                <form asp-controller="Cart" asp-action="Add" method="post" class="flex-grow-1">
+                    <input type="hidden" name="productId" value="@Model.ProductId" />
+                    <input type="hidden" name="quantity" value="1" />
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Add to Cart</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

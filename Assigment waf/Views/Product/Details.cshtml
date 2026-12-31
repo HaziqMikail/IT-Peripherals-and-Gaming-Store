@@ -1,4 +1,44 @@
+@model Product
 @{
-    ViewData["Title"] = "Product Details";
+    ViewData["Title"] = Model.Name;
 }
-<h1>Product Details</h1>
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-controller="Product" asp-action="Index">Products</a></li>
+        <li class="breadcrumb-item active">@Model.Name</li>
+    </ol>
+</nav>
+
+<div class="card shadow-sm p-4" style="background-color: var(--card);">
+    <span class="badge bg-secondary align-self-start mb-2">@Category.GetName(Model.CategoryId)</span>
+    <h2>@Model.Name</h2>
+    <p class="text-muted">@Model.Description</p>
+    <h3 class="fw-bold my-3">RM @Model.Price.ToString("F2")</h3>
+    <p>
+        @if (Model.StockQuantity > 0)
+        {
+            <span class="badge bg-success">In Stock: @Model.StockQuantity available</span>
+        }
+        else
+        {
+            <span class="badge bg-danger">Out of Stock</span>
+        }
+    </p>
+
+    @if (Model.StockQuantity > 0)
+    {
+        <form asp-controller="Cart" asp-action="Add" method="post" class="row g-2 align-items-center mt-2">
+            <input type="hidden" name="productId" value="@Model.ProductId" />
+            <div class="col-auto">
+                <label class="col-form-label">Quantity:</label>
+            </div>
+            <div class="col-auto">
+                <input type="number" name="quantity" value="1" min="1" max="@Model.StockQuantity" class="form-control" style="width: 90px;" />
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-primary">Add to Cart</button>
+            </div>
+        </form>
+    }
+</div>

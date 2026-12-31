@@ -14,3 +14,39 @@ html {
 body {
   margin-bottom: 60px;
 }
+
+:root {
+  --palette-1: #6f5a20;
+  --palette-2: #d8e3ab;
+  --palette-3: #417da5;
+  --palette-4: #dddcef;
+  --palette-5: #bd8e80;
+
+  --primary: #2f5f7d;
+  /* darker blue for buttons */
+  --accent: var(--palette-3);
+  --text: #2b2412;
+  --bg: #f7f7fb;
+  --card: var(--palette-4);
+  --success: var(--palette-2);
+  --danger: #c0392b;
+  --navbar: #1b1f2a;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.navbar {
+  background: var(--navbar);
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.btn-primary:hover {
+  background: var(--accent);
+}

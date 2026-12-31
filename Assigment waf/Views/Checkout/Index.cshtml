@@ -1,4 +1,74 @@
+@model CheckoutViewModel
 @{
     ViewData["Title"] = "Checkout";
 }
-<h1>Checkout</h1>
+
+<h2 class="mb-3">Checkout</h2>
+
+<div class="row g-4">
+    <div class="col-md-7">
+        <form asp-action="Index" method="post" class="card p-4 bg-white">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+
+            <h5 class="mb-3">Delivery Details</h5>
+            <div class="mb-3">
+                <label asp-for="DeliveryName" class="form-label">Full Name</label>
+                <input asp-for="DeliveryName" class="form-control" />
+                <span asp-validation-for="DeliveryName" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Address" class="form-label">Delivery Address</label>
+                <textarea asp-for="Address" class="form-control" rows="2"></textarea>
+                <span asp-validation-for="Address" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Phone" class="form-label">Phone Number</label>
+                <input asp-for="Phone" class="form-control" />
+                <span asp-validation-for="Phone" class="text-danger"></span>
+            </div>
+
+            <h5 class="mt-3 mb-3">Simulated Payment</h5>
+            <div class="mb-3">
+                <label asp-for="CardNumber" class="form-label">Card Number</label>
+                <input asp-for="CardNumber" class="form-control" placeholder="4111 1111 1111 1111" />
+                <span asp-validation-for="CardNumber" class="text-danger"></span>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Expiry" class="form-label">Expiry (MM/YY)</label>
+                    <input asp-for="Expiry" class="form-control" placeholder="12/28" />
+                    <span asp-validation-for="Expiry" class="text-danger"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="Cvv" class="form-label">CVV</label>
+                    <input asp-for="Cvv" class="form-control" placeholder="123" />
+                    <span asp-validation-for="Cvv" class="text-danger"></span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg mt-2">Place Order</button>
+        </form>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card p-4" style="background-color: var(--card);">
+            <h5 class="mb-3">Order Summary</h5>
+            <div class="d-flex justify-content-between mb-2">
+                <span>Subtotal:</span>
+                <span>RM @Model.Subtotal.ToString("F2")</span>
+            </div>
+            @if (Model.BundleDiscount > 0)
+            {
+                <div class="d-flex justify-content-between text-success fw-semibold mb-2">
+                    <span>Gaming Bundle (10% off):</span>
+                    <span>- RM @Model.BundleDiscount.ToString("F2")</span>
+                </div>
+            }
+            <hr />
+            <div class="d-flex justify-content-between fw-bold fs-5">
+                <span>Total:</span>
+                <span>RM @Model.Total.ToString("F2")</span>
+            </div>
+        </div>
+    </div>
+</div>

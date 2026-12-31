@@ -1,0 +1,39 @@
+@model List<Order>
+@{
+    ViewData["Title"] = "All Orders";
+}
+
+<h2 class="mb-3">All Customer Orders</h2>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">No orders have been placed yet.</div>
+}
+else
+{
+    <table class="table table-bordered bg-white align-middle">
+        <thead>
+            <tr>
+                <th>Order #</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var o in Model)
+            {
+                <tr>
+                    <td>#@o.OrderId</td>
+                    <td>@o.CustomerName</td>
+                    <td>@o.OrderDate.ToString("dd MMM yyyy, HH:mm")</td>
+                    <td>@o.Items.Sum(i => i.Quantity)</td>
+                    <td>RM @o.TotalAmount.ToString("F2")</td>
+                    <td><span class="badge bg-success">@o.Status</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

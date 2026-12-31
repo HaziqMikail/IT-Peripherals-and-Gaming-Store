@@ -1,4 +1,73 @@
+@model List<CartItem>
 @{
     ViewData["Title"] = "Shopping Cart";
+    decimal subtotal = ViewBag.Subtotal ?? 0m;
+    decimal discount = ViewBag.BundleDiscount ?? 0m;
+    decimal total = ViewBag.Total ?? 0m;
 }
-<h1>Shopping Cart</h1>
+
+<h2 class="mb-3">Shopping Cart</h2>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">
+        Your cart is empty. <a asp-controller="Product" asp-action="Index">Browse products</a>.
+    </div>
+}
+else
+{
+    <table class="table table-bordered bg-white align-middle">
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Price</th>
+                <th style="width: 170px;">Quantity</th>
+                <th>Line Total</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.ProductName</td>
+                    <td>RM @item.Price.ToString("F2")</td>
+                    <td>
+                        <form asp-action="Update" method="post" class="d-flex gap-1">
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <input type="number" name="quantity" value="@item.Quantity" min="0" class="form-control form-control-sm" />
+                            <button type="submit" class="btn btn-outline-dark btn-sm">Update</button>
+                        </form>
+                    </td>
+                    <td>RM @((item.Price * item.Quantity).ToString("F2"))</td>
+                    <td>
+                        <form asp-action="Remove" method="post">
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="card p-3 ms-auto" style="max-width: 360px; background-color: var(--card);">
+        <div class="d-flex justify-content-between">
+            <span>Subtotal:</span>
+            <span>RM @subtotal.ToString("F2")</span>
+        </div>
+        @if (discount > 0)
+        {
+            <div class="d-flex justify-content-between text-success fw-semibold">
+                <span>Gaming Bundle (10% off):</span>
+                <span>- RM @discount.ToString("F2")</span>
+            </div>
+        }
+        <hr />
+        <div class="d-flex justify-content-between fw-bold fs-5 mb-3">
+            <span>Total:</span>
+            <span>RM @total.ToString("F2")</span>
+        </div>
+        <a asp-controller="Checkout" asp-action="Index" class="btn btn-primary w-100">Proceed to Checkout</a>
+    </div>
+}

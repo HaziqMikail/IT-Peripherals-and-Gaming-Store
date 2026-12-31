@@ -1,4 +1,32 @@
+@model List<Order>
 @{
     ViewData["Title"] = "Order History";
 }
-<h1>Order History</h1>
+
+<h2 class="mb-3">My Order History</h2>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">You have not placed any orders yet.</div>
+}
+else
+{
+    @foreach (var order in Model)
+    {
+        <div class="card mb-3 bg-white shadow-sm">
+            <div class="card-header d-flex justify-content-between">
+                <span><strong>Order #@order.OrderId</strong> - @order.OrderDate.ToString("dd MMM yyyy, HH:mm")</span>
+                <span class="badge bg-success">@order.Status</span>
+            </div>
+            <div class="card-body">
+                <ul class="mb-2">
+                    @foreach (var item in order.Items)
+                    {
+                        <li>@item.ProductName x @item.Quantity (RM @item.UnitPrice.ToString("F2") each)</li>
+                    }
+                </ul>
+                <strong>Total: RM @order.TotalAmount.ToString("F2")</strong>
+            </div>
+        </div>
+    }
+}

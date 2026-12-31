@@ -1,4 +1,33 @@
+@model List<Product>
 @{
     ViewData["Title"] = "Home";
+    var categories = ViewBag.Categories as List<Category> ?? new List<Category>();
 }
-<h1>Home</h1>
+
+<div class="p-4 p-md-5 mb-4 rounded-3 text-white" style="background-color: var(--navbar);">
+    <div class="container-fluid py-2">
+        <h1 class="display-5 fw-bold">GearHub IT &amp; Gaming Store</h1>
+        <p class="col-md-8 fs-5">Mechanical keyboards, esports mice, headsets, and monitors. Buy a Keyboard + Mouse + Headset together for 10% bundle discount!</p>
+        <a asp-controller="Product" asp-action="Index" class="btn btn-primary btn-lg">Shop All Products</a>
+    </div>
+</div>
+
+<h4 class="mb-3">Browse by Category</h4>
+<div class="d-flex flex-wrap gap-2 mb-4">
+    @foreach (var cat in categories)
+    {
+        <a asp-controller="Product" asp-action="Index" asp-route-categoryId="@cat.CategoryId" class="btn btn-outline-dark btn-sm">
+            @cat.Name
+        </a>
+    }
+</div>
+
+<h4 class="mb-3">Featured Products</h4>
+<div class="row row-cols-1 row-cols-md-3 g-4">
+    @foreach (var product in Model)
+    {
+        <div class="col">
+            <partial name="_ProductCard" model="product" />
+        </div>
+    }
+</div>

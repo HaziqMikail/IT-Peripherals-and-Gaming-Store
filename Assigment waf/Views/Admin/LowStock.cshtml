@@ -1,0 +1,46 @@
+@model List<Product>
+@{
+    ViewData["Title"] = "Low Stock Report";
+    int threshold = ViewBag.Threshold ?? 5;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Low Stock Products (Stock &le; @threshold)</h2>
+    <form method="get" class="d-flex gap-2">
+        <input type="number" name="threshold" value="@threshold" min="0" class="form-control" style="width: 90px;" />
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-success">All products are above the stock threshold!</div>
+}
+else
+{
+    <table class="table table-bordered bg-white align-middle">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Category</th>
+                <th>Product</th>
+                <th>Stock</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in Model)
+            {
+                <tr>
+                    <td>@p.ProductId</td>
+                    <td>@Category.GetName(p.CategoryId)</td>
+                    <td>@p.Name</td>
+                    <td class="text-danger fw-bold">@p.StockQuantity</td>
+                    <td>
+                        <a asp-action="EditProduct" asp-route-id="@p.ProductId" class="btn btn-outline-dark btn-sm">Restock / Edit</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
