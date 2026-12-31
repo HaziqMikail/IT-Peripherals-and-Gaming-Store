@@ -1,0 +1,2 @@
+-- 01_create_tables.sql
+-- Tables: Category, Product, Order, OrderItem, AppUser

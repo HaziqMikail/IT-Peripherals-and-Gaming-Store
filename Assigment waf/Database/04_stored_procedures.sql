@@ -1,0 +1,2 @@
+-- 04_stored_procedures.sql
+-- Stored procedures: usp_PlaceOrder, usp_GetLowStockProducts

@@ -1,0 +1,2 @@
+-- 03_seed_products.sql
+-- Seed 30+ products with price, stock, description, and image path
