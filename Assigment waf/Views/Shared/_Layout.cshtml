@@ -22,31 +22,35 @@
                 </button>
                 <div class="collapse navbar-collapse" id="mainNav">
                     <ul class="navbar-nav me-auto">
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Product" asp-action="Index">Products</a>
-                        </li>
-                        @if (!string.IsNullOrEmpty(userName))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Cart" asp-action="Index">Cart</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Order" asp-action="History">My Orders</a>
-                            </li>
-                        }
                         @if (userRole == "Admin")
                         {
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Admin</a>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="Products">Manage Products</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="Orders">All Orders</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="LowStock">Low Stock Report</a></li>
-                                </ul>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Dashboard">Dashboard</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Products">Manage Products</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Orders">Order History</a>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Home" asp-action="Index">Home</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Product" asp-action="Index">Products</a>
+                            </li>
+                            @if (!string.IsNullOrEmpty(userName))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-controller="Cart" asp-action="Index">Cart</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" asp-controller="Order" asp-action="History">My Orders</a>
+                                </li>
+                            }
                         }
                     </ul>
                     <ul class="navbar-nav">

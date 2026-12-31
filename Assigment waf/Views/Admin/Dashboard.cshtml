@@ -1,0 +1,124 @@
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    decimal totalSales = ViewBag.TotalSales ?? 0m;
+    int totalOrders = ViewBag.TotalOrders ?? 0;
+    int totalProducts = ViewBag.TotalProducts ?? 0;
+    int totalStock = ViewBag.TotalStock ?? 0;
+    var lowStock = ViewBag.LowStockProducts as List<Product> ?? new List<Product>();
+    var recentOrders = ViewBag.RecentOrders as List<Order> ?? new List<Order>();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Admin Dashboard</h2>
+    <div class="d-flex gap-2">
+        <a asp-action="Products" class="btn btn-primary">Manage Products</a>
+        <a asp-action="Orders" class="btn btn-outline-dark">Order History</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card p-3 shadow-sm" style="background-color: var(--card);">
+            <div class="text-muted small">Total Sales</div>
+            <div class="fs-4 fw-bold">RM @totalSales.ToString("F2")</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 shadow-sm" style="background-color: var(--card);">
+            <div class="text-muted small">Total Orders</div>
+            <div class="fs-4 fw-bold">@totalOrders</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 shadow-sm" style="background-color: var(--card);">
+            <div class="text-muted small">Total Products</div>
+            <div class="fs-4 fw-bold">@totalProducts</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 shadow-sm" style="background-color: var(--card);">
+            <div class="text-muted small">Total Units in Stock</div>
+            <div class="fs-4 fw-bold">@totalStock</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card bg-white shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Low Stock Alerts (&le; 5)</strong>
+                <a asp-action="LowStock" class="btn btn-sm btn-outline-dark">View All</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!lowStock.Any())
+                {
+                    <p class="p-3 mb-0 text-muted">No low stock items.</p>
+                }
+                else
+                {
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Stock</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in lowStock)
+                            {
+                                <tr>
+                                    <td>@p.Name</td>
+                                    <td class="text-danger fw-bold">@p.StockQuantity</td>
+                                    <td class="text-end">
+                                        <a asp-action="EditProduct" asp-route-id="@p.ProductId" class="btn btn-sm btn-outline-dark">Restock</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card bg-white shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Recent Orders</strong>
+                <a asp-action="Orders" class="btn btn-sm btn-outline-dark">View All</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!recentOrders.Any())
+                {
+                    <p class="p-3 mb-0 text-muted">No orders yet.</p>
+                }
+                else
+                {
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Customer</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var o in recentOrders)
+                            {
+                                <tr>
+                                    <td>#@o.OrderId</td>
+                                    <td>@o.CustomerName</td>
+                                    <td>RM @o.TotalAmount.ToString("F2")</td>
+                                    <td><span class="badge bg-success">@o.Status</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+</div>

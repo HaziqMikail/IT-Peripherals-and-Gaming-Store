@@ -1,10 +1,20 @@
+using System.Security.Cryptography;
+using System.Text;
 using Assigment_waf.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
 public class AccountController : Controller
 {
+    private readonly string _connStr;
+
+    public AccountController(IConfiguration config)
+    {
+        _connStr = config.GetConnectionString("Gearhub")!;
+    }
+
     [HttpGet]
     public IActionResult Register()
     {
@@ -19,27 +29,35 @@ public class AccountController : Controller
             return View(model);
         }
 
-        if (AppUser.All.Any(u => u.Email.Equals(model.Email, StringComparison.OrdinalIgnoreCase)))
+        using var conn = new SqlConnection(_connStr);
+        conn.Open();
+
+        using (var checkCmd = new SqlCommand("SELECT COUNT(1) FROM dbo.AppUser WHERE Email = @Email", conn))
         {
-            ModelState.AddModelError(nameof(model.Email), "Email is already registered.");
-            return View(model);
+            checkCmd.Parameters.AddWithValue("@Email", model.Email.Trim());
+            if ((int)checkCmd.ExecuteScalar() > 0)
+            {
+                ModelState.AddModelError(nameof(model.Email), "Email is already registered.");
+                return View(model);
+            }
         }
 
-        int nextId = AppUser.All.Any() ? AppUser.All.Max(u => u.UserId) + 1 : 1;
-        var user = new AppUser
+        string passwordHash = HashPassword(model.Password);
+        int newUserId;
+
+        using (var insertCmd = new SqlCommand(@"INSERT INTO dbo.AppUser (FullName, Email, PasswordHash, Role)
+                                                VALUES (@FullName, @Email, @PasswordHash, 'Customer');
+                                                SELECT CAST(SCOPE_IDENTITY() AS INT);", conn))
         {
-            UserId = nextId,
-            FullName = model.FullName,
-            Email = model.Email,
-            PasswordHash = model.Password,
-            Role = "Customer"
-        };
+            insertCmd.Parameters.AddWithValue("@FullName", model.FullName.Trim());
+            insertCmd.Parameters.AddWithValue("@Email", model.Email.Trim());
+            insertCmd.Parameters.AddWithValue("@PasswordHash", passwordHash);
+            newUserId = (int)insertCmd.ExecuteScalar();
+        }
 
-        AppUser.All.Add(user);
-
-        HttpContext.Session.SetInt32("UserId", user.UserId);
-        HttpContext.Session.SetString("UserName", user.FullName);
-        HttpContext.Session.SetString("UserRole", user.Role);
+        HttpContext.Session.SetInt32("UserId", newUserId);
+        HttpContext.Session.SetString("UserName", model.FullName.Trim());
+        HttpContext.Session.SetString("UserRole", "Customer");
 
         TempData["Success"] = "Registration successful!";
         return RedirectToAction("Index", "Home");
@@ -59,14 +77,43 @@ public class AccountController : Controller
             return View(model);
         }
 
-        var user = AppUser.All.FirstOrDefault(u =>
-            u.Email.Equals(model.Email, StringComparison.OrdinalIgnoreCase) &&
-            u.PasswordHash == model.Password);
+        using var conn = new SqlConnection(_connStr);
+        conn.Open();
 
-        if (user == null)
+        AppUser? user = null;
+        using (var cmd = new SqlCommand("SELECT UserId, FullName, Email, PasswordHash, Role FROM dbo.AppUser WHERE Email = @Email", conn))
+        {
+            cmd.Parameters.AddWithValue("@Email", model.Email.Trim());
+            using var reader = cmd.ExecuteReader();
+            if (reader.Read())
+            {
+                user = new AppUser
+                {
+                    UserId = reader.GetInt32(0),
+                    FullName = reader.GetString(1),
+                    Email = reader.GetString(2),
+                    PasswordHash = reader.GetString(3),
+                    Role = reader.GetString(4)
+                };
+            }
+        }
+
+        string inputHash = HashPassword(model.Password);
+        bool isValid = user != null && (user.PasswordHash == inputHash || user.PasswordHash == model.Password);
+
+        if (!isValid || user == null)
         {
             ModelState.AddModelError(string.Empty, "Invalid email or password.");
             return View(model);
+        }
+
+        // Upgrade legacy plain-text seeded password to SHA-256 hash on first login
+        if (user.PasswordHash == model.Password)
+        {
+            using var upgradeCmd = new SqlCommand("UPDATE dbo.AppUser SET PasswordHash = @Hash WHERE UserId = @Id", conn);
+            upgradeCmd.Parameters.AddWithValue("@Hash", inputHash);
+            upgradeCmd.Parameters.AddWithValue("@Id", user.UserId);
+            upgradeCmd.ExecuteNonQuery();
         }
 
         HttpContext.Session.SetInt32("UserId", user.UserId);
@@ -75,7 +122,7 @@ public class AccountController : Controller
 
         TempData["Success"] = $"Welcome back, {user.FullName}!";
         return user.Role == "Admin"
-            ? RedirectToAction("Products", "Admin")
+            ? RedirectToAction("Dashboard", "Admin")
             : RedirectToAction("Index", "Home");
     }
 
@@ -84,5 +131,11 @@ public class AccountController : Controller
         HttpContext.Session.Clear();
         TempData["Success"] = "You have been logged out.";
         return RedirectToAction("Index", "Home");
+    }
+
+    public static string HashPassword(string password)
+    {
+        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(password));
+        return Convert.ToHexString(bytes);
     }
 }

@@ -1,13 +1,26 @@
 using System.Text.Json;
 using Assigment_waf.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
 public class CartController : Controller
 {
+    private readonly string _connStr;
+
+    public CartController(IConfiguration config)
+    {
+        _connStr = config.GetConnectionString("Gearhub")!;
+    }
+
     public IActionResult Index()
     {
+        if (HttpContext.Session.GetString("UserRole") == "Admin")
+        {
+            return RedirectToAction("Dashboard", "Admin");
+        }
+
         if (HttpContext.Session.GetInt32("UserId") == null)
         {
             TempData["Error"] = "Please log in to view your cart.";
@@ -28,13 +41,18 @@ public class CartController : Controller
     [HttpPost]
     public IActionResult Add(int productId, int quantity = 1)
     {
+        if (HttpContext.Session.GetString("UserRole") == "Admin")
+        {
+            return RedirectToAction("Dashboard", "Admin");
+        }
+
         if (HttpContext.Session.GetInt32("UserId") == null)
         {
             TempData["Error"] = "Please log in to add items to your cart.";
             return RedirectToAction("Login", "Account");
         }
 
-        var product = Product.All.FirstOrDefault(p => p.ProductId == productId);
+        var product = GetProductById(productId);
         if (product == null || product.StockQuantity < quantity || quantity < 1)
         {
             TempData["Error"] = "Product unavailable or insufficient stock.";
@@ -76,7 +94,7 @@ public class CartController : Controller
         var item = cart.FirstOrDefault(c => c.ProductId == productId);
         if (item != null)
         {
-            var product = Product.All.FirstOrDefault(p => p.ProductId == productId);
+            var product = GetProductById(productId);
             if (quantity <= 0)
             {
                 cart.Remove(item);
@@ -102,6 +120,27 @@ public class CartController : Controller
         cart.RemoveAll(c => c.ProductId == productId);
         SaveCart(cart);
         return RedirectToAction("Index");
+    }
+
+    private Product? GetProductById(int productId)
+    {
+        using var conn = new SqlConnection(_connStr);
+        conn.Open();
+
+        using var cmd = new SqlCommand("SELECT ProductId, CategoryId, Name, Price, StockQuantity FROM dbo.Product WHERE ProductId = @Id", conn);
+        cmd.Parameters.AddWithValue("@Id", productId);
+
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return null;
+
+        return new Product
+        {
+            ProductId = reader.GetInt32(0),
+            CategoryId = reader.GetInt32(1),
+            Name = reader.GetString(2),
+            Price = reader.GetDecimal(3),
+            StockQuantity = reader.GetInt32(4)
+        };
     }
 
     public List<CartItem> GetCart()
