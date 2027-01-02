@@ -1,4 +1,4 @@
-﻿# Online Shop: IT Peripherals and Gaming Products
+# Online Shop: IT Peripherals and Gaming Products
 
 An online shopping web application built with ASP.NET Core MVC and SQL Server. Customers can browse IT peripherals and gaming accessories, manage a shopping cart, and place simulated orders. Administrators can manage products, view orders, and check low stock.
 
@@ -91,10 +91,7 @@ ShopApp/
 │   ├── Order.cs
 │   ├── OrderItem.cs
 │   ├── AppUser.cs
-│   ├── RegisterViewModel.cs
-│   ├── LoginViewModel.cs
-│   ├── CheckoutViewModel.cs
-│   └── ProductFormViewModel.cs
+│   └── ViewModels.cs               Form models (Register, Login, Checkout, ProductForm)
 │
 ├── Views/
 │   ├── Shared/
@@ -117,6 +114,7 @@ ShopApp/
 │   │   ├── Register.cshtml
 │   │   └── Login.cshtml
 │   ├── Admin/
+│   │   ├── Dashboard.cshtml
 │   │   ├── Products.cshtml
 │   │   ├── ProductForm.cshtml      Create and edit
 │   │   ├── Orders.cshtml
@@ -129,6 +127,9 @@ ShopApp/
 │   │   └── site.css
 │   └── img/
 │       └── products/               Product images
+│
+├── App_Data/
+│   └── Gearhub.mdf                 Local SQL Server database file
 │
 ├── Database/
 │   ├── 01_create_tables.sql
@@ -145,7 +146,7 @@ ShopApp/
 
 ## Database
 
-**Database name:** `OnlineShopDB`
+**Database name:** `Gearhub`
 
 ### Tables
 
@@ -260,7 +261,7 @@ Procedures are created in `Database/04_stored_procedures.sql` and called from th
 
    ```json
    "ConnectionStrings": {
-     "ShopDb": "Server=(localdb)\\MSSQLLocalDB;Database=OnlineShopDB;Trusted_Connection=True;TrustServerCertificate=True;"
+     "Gearhub": "Data Source=(LocalDB)\\MSSQLLocalDB;AttachDbFilename=|DataDirectory|\\Gearhub.mdf;Integrated Security=True;Connect Timeout=30"
    }
    ```
 
@@ -268,10 +269,26 @@ Procedures are created in `Database/04_stored_procedures.sql` and called from th
 
 ---
 
-## Running the Project
+## Adding Products & Images (Team Guide)
 
-1. Press **F5** in Visual Studio, or run `dotnet run` from the project folder.
-2. Open the URL shown in the console, for example `https://localhost:7xxx`.
+To reach **30+ distinct products**:
+
+1. **Category IDs:** `1` = Keyboards, `2` = Mice, `3` = Headsets, `4` = Monitors, `5` = Gaming Accessories.
+2. **Save Images:** Place `.jpg` or `.png` product images inside `wwwroot/img/products/` using lowercase filenames with no spaces (e.g. `keyboard-01.jpg`, `mouse-01.jpg`). Keep track of image source URLs for the report references.
+3. **Add SQL Rows:** Open `Database/03_seed_products.sql` and add rows in this format:
+
+   ```sql
+   INSERT INTO dbo.Product (CategoryId, Name, Description, Price, StockQuantity, ImagePath) VALUES
+   (1, 'Product Name', 'Short product description.', 299.00, 12, '/img/products/keyboard-03.jpg');
+   ```
+
+   - `Name`: max 100 chars (`''` for apostrophes)
+   - `Description`: max 500 chars
+   - `Price`: `> 0`
+   - `StockQuantity`: `>= 0` (keep a few `<= 5` for the Low-Stock Alert report)
+   - `ImagePath`: `/img/products/<filename>`
+
+4. **Refresh Database:** Run `01_create_tables.sql` → `02_seed_users_categories.sql` → `03_seed_products.sql` → `04_stored_procedures.sql` in order on `Gearhub`.
 
 ---
 
@@ -322,12 +339,3 @@ After the submission deadline, do not modify the published application or databa
 - **Session cart** is cleared when the session expires or the browser closes.
 - **Passwords** are hashed before storage. Plain-text passwords are never saved.
 - **Data access** (EF Core or ADO.NET) must be confirmed with the lecturer.
-
----
-
-## References
-
-- Microsoft. *ASP.NET Core documentation*. https://learn.microsoft.com/aspnet/core
-- Microsoft. *Entity Framework Core documentation*. https://learn.microsoft.com/ef/core
-- Bootstrap. *Bootstrap 5 documentation*. https://getbootstrap.com/docs/5.3
-- [Add image sources used for product photos]

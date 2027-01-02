@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
+// Admin-only dashboard, product management, orders, and low-stock report
 public class AdminController : Controller
 {
     private readonly string _connStr;
@@ -16,33 +17,40 @@ public class AdminController : Controller
 
     private bool IsAdmin() => HttpContext.Session.GetString("UserRole") == "Admin";
 
+    private IActionResult DenyNonAdmin()
+    {
+        TempData["Error"] = "Admin access required.";
+        return RedirectToAction("Login", "Account");
+    }
+
     public IActionResult Dashboard()
     {
-        if (!IsAdmin())
-        {
-            TempData["Error"] = "Admin access required.";
-            return RedirectToAction("Login", "Account");
-        }
+        if (!IsAdmin()) return DenyNonAdmin();
 
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using (var cmd = new SqlCommand(@"SELECT
-                ISNULL((SELECT SUM(TotalAmount) FROM dbo.Orders), 0),
-                (SELECT COUNT(1) FROM dbo.Orders),
-                (SELECT COUNT(1) FROM dbo.Product),
-                ISNULL((SELECT SUM(StockQuantity) FROM dbo.Product), 0)", conn))
+        using (var cmd = new SqlCommand("SELECT ISNULL(SUM(TotalAmount), 0) AS TotalSales, COUNT(1) AS TotalOrders FROM dbo.Orders", conn))
         using (var reader = cmd.ExecuteReader())
         {
             if (reader.Read())
             {
-                ViewBag.TotalSales = reader.GetDecimal(0);
-                ViewBag.TotalOrders = reader.GetInt32(1);
-                ViewBag.TotalProducts = reader.GetInt32(2);
-                ViewBag.TotalStock = reader.GetInt32(3);
+                ViewBag.TotalSales = (decimal)reader["TotalSales"];
+                ViewBag.TotalOrders = (int)reader["TotalOrders"];
             }
         }
 
+        using (var cmd = new SqlCommand("SELECT COUNT(1) AS TotalProducts, ISNULL(SUM(StockQuantity), 0) AS TotalStock FROM dbo.Product", conn))
+        using (var reader = cmd.ExecuteReader())
+        {
+            if (reader.Read())
+            {
+                ViewBag.TotalProducts = (int)reader["TotalProducts"];
+                ViewBag.TotalStock = (int)reader["TotalStock"];
+            }
+        }
+
+        // Business Feature 2: Low-Stock Alert (default threshold <= 5)
         ViewBag.LowStockProducts = GetLowStockList(conn, 5);
 
         var recentOrders = new List<Order>();
@@ -56,12 +64,12 @@ public class AdminController : Controller
             {
                 recentOrders.Add(new Order
                 {
-                    OrderId = reader.GetInt32(0),
-                    UserId = reader.GetInt32(1),
-                    CustomerName = reader.GetString(2),
-                    OrderDate = reader.GetDateTime(3),
-                    TotalAmount = reader.GetDecimal(4),
-                    Status = reader.GetString(5)
+                    OrderId = (int)reader["OrderId"],
+                    UserId = (int)reader["UserId"],
+                    CustomerName = reader["FullName"].ToString()!,
+                    OrderDate = (DateTime)reader["OrderDate"],
+                    TotalAmount = (decimal)reader["TotalAmount"],
+                    Status = reader["Status"].ToString()!
                 });
             }
         }
@@ -72,29 +80,25 @@ public class AdminController : Controller
 
     public IActionResult Products()
     {
-        if (!IsAdmin())
-        {
-            TempData["Error"] = "Admin access required.";
-            return RedirectToAction("Login", "Account");
-        }
+        if (!IsAdmin()) return DenyNonAdmin();
 
         var products = new List<Product>();
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using var cmd = new SqlCommand("SELECT ProductId, CategoryId, Name, ISNULL(Description, ''), Price, StockQuantity, ISNULL(ImagePath, '') FROM dbo.Product ORDER BY ProductId", conn);
+        using var cmd = new SqlCommand("SELECT * FROM dbo.Product ORDER BY ProductId", conn);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
             products.Add(new Product
             {
-                ProductId = reader.GetInt32(0),
-                CategoryId = reader.GetInt32(1),
-                Name = reader.GetString(2),
-                Description = reader.GetString(3),
-                Price = reader.GetDecimal(4),
-                StockQuantity = reader.GetInt32(5),
-                ImagePath = reader.GetString(6)
+                ProductId = (int)reader["ProductId"],
+                CategoryId = (int)reader["CategoryId"],
+                Name = reader["Name"].ToString()!,
+                Description = reader["Description"] == DBNull.Value ? "" : reader["Description"].ToString()!,
+                Price = (decimal)reader["Price"],
+                StockQuantity = (int)reader["StockQuantity"],
+                ImagePath = reader["ImagePath"] == DBNull.Value ? "" : reader["ImagePath"].ToString()!
             });
         }
 
@@ -104,11 +108,7 @@ public class AdminController : Controller
     [HttpGet]
     public IActionResult CreateProduct()
     {
-        if (!IsAdmin())
-        {
-            TempData["Error"] = "Admin access required.";
-            return RedirectToAction("Login", "Account");
-        }
+        if (!IsAdmin()) return DenyNonAdmin();
 
         ViewBag.Categories = GetCategories();
         return View("ProductForm", new ProductFormViewModel());
@@ -117,7 +117,7 @@ public class AdminController : Controller
     [HttpPost]
     public IActionResult CreateProduct(ProductFormViewModel model)
     {
-        if (!IsAdmin()) return RedirectToAction("Login", "Account");
+        if (!IsAdmin()) return DenyNonAdmin();
 
         if (!ModelState.IsValid)
         {
@@ -144,13 +144,13 @@ public class AdminController : Controller
     [HttpGet]
     public IActionResult EditProduct(int id)
     {
-        if (!IsAdmin()) return RedirectToAction("Login", "Account");
+        if (!IsAdmin()) return DenyNonAdmin();
 
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
         ProductFormViewModel? model = null;
-        using (var cmd = new SqlCommand("SELECT ProductId, CategoryId, Name, ISNULL(Description, ''), Price, StockQuantity FROM dbo.Product WHERE ProductId = @Id", conn))
+        using (var cmd = new SqlCommand("SELECT * FROM dbo.Product WHERE ProductId = @Id", conn))
         {
             cmd.Parameters.AddWithValue("@Id", id);
             using var reader = cmd.ExecuteReader();
@@ -158,12 +158,12 @@ public class AdminController : Controller
             {
                 model = new ProductFormViewModel
                 {
-                    ProductId = reader.GetInt32(0),
-                    CategoryId = reader.GetInt32(1),
-                    Name = reader.GetString(2),
-                    Description = reader.GetString(3),
-                    Price = reader.GetDecimal(4),
-                    StockQuantity = reader.GetInt32(5)
+                    ProductId = (int)reader["ProductId"],
+                    CategoryId = (int)reader["CategoryId"],
+                    Name = reader["Name"].ToString()!,
+                    Description = reader["Description"] == DBNull.Value ? "" : reader["Description"].ToString()!,
+                    Price = (decimal)reader["Price"],
+                    StockQuantity = (int)reader["StockQuantity"]
                 };
             }
         }
@@ -177,7 +177,7 @@ public class AdminController : Controller
     [HttpPost]
     public IActionResult EditProduct(ProductFormViewModel model)
     {
-        if (!IsAdmin()) return RedirectToAction("Login", "Account");
+        if (!IsAdmin()) return DenyNonAdmin();
 
         if (!ModelState.IsValid)
         {
@@ -206,7 +206,7 @@ public class AdminController : Controller
     [HttpPost]
     public IActionResult DeleteProduct(int id)
     {
-        if (!IsAdmin()) return RedirectToAction("Login", "Account");
+        if (!IsAdmin()) return DenyNonAdmin();
 
         using var conn = new SqlConnection(_connStr);
         conn.Open();
@@ -228,50 +228,46 @@ public class AdminController : Controller
 
     public IActionResult Orders()
     {
-        if (!IsAdmin())
-        {
-            TempData["Error"] = "Admin access required.";
-            return RedirectToAction("Login", "Account");
-        }
+        if (!IsAdmin()) return DenyNonAdmin();
 
         var orders = new List<Order>();
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using var cmd = new SqlCommand(@"SELECT o.OrderId, o.UserId, u.FullName, o.OrderDate, o.TotalAmount, o.Status
-                                         FROM dbo.Orders o
-                                         INNER JOIN dbo.AppUser u ON o.UserId = u.UserId
-                                         ORDER BY o.OrderDate DESC", conn);
+        using (var cmd = new SqlCommand(@"SELECT o.*, u.FullName
+                                          FROM dbo.Orders o
+                                          INNER JOIN dbo.AppUser u ON o.UserId = u.UserId
+                                          ORDER BY o.OrderDate DESC", conn))
         using (var reader = cmd.ExecuteReader())
         {
             while (reader.Read())
             {
                 orders.Add(new Order
                 {
-                    OrderId = reader.GetInt32(0),
-                    UserId = reader.GetInt32(1),
-                    CustomerName = reader.GetString(2),
-                    OrderDate = reader.GetDateTime(3),
-                    TotalAmount = reader.GetDecimal(4),
-                    Status = reader.GetString(5)
+                    OrderId = (int)reader["OrderId"],
+                    UserId = (int)reader["UserId"],
+                    CustomerName = reader["FullName"].ToString()!,
+                    OrderDate = (DateTime)reader["OrderDate"],
+                    TotalAmount = (decimal)reader["TotalAmount"],
+                    Status = reader["Status"].ToString()!
                 });
             }
         }
 
         foreach (var order in orders)
         {
-            using var itemCmd = new SqlCommand("SELECT OrderItemId, OrderId, ProductId, Quantity, UnitPrice FROM dbo.OrderItem WHERE OrderId = @OrderId", conn);
+            using var itemCmd = new SqlCommand("SELECT * FROM dbo.OrderItem WHERE OrderId = @OrderId", conn);
             itemCmd.Parameters.AddWithValue("@OrderId", order.OrderId);
             using var reader = itemCmd.ExecuteReader();
             while (reader.Read())
             {
                 order.Items.Add(new OrderItem
                 {
-                    OrderItemId = reader.GetInt32(0),
-                    OrderId = reader.GetInt32(1),
-                    ProductId = reader.GetInt32(2),
-                    Quantity = reader.GetInt32(3),
-                    UnitPrice = reader.GetDecimal(4)
+                    OrderItemId = (int)reader["OrderItemId"],
+                    OrderId = (int)reader["OrderId"],
+                    ProductId = (int)reader["ProductId"],
+                    Quantity = (int)reader["Quantity"],
+                    UnitPrice = (decimal)reader["UnitPrice"]
                 });
             }
         }
@@ -281,20 +277,16 @@ public class AdminController : Controller
 
     public IActionResult LowStock(int threshold = 5)
     {
-        if (!IsAdmin())
-        {
-            TempData["Error"] = "Admin access required.";
-            return RedirectToAction("Login", "Account");
-        }
+        if (!IsAdmin()) return DenyNonAdmin();
 
         ViewBag.Threshold = threshold;
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        var lowStock = GetLowStockList(conn, threshold);
-        return View(lowStock);
+        return View(GetLowStockList(conn, threshold));
     }
 
+    // Business Feature 2: Low-Stock Report using stored procedure usp_GetLowStockProducts
     private List<Product> GetLowStockList(SqlConnection conn, int threshold)
     {
         var list = new List<Product>();
@@ -307,13 +299,13 @@ public class AdminController : Controller
         {
             list.Add(new Product
             {
-                ProductId = reader.GetInt32(0),
-                CategoryId = reader.GetInt32(1),
-                Name = reader.GetString(3),
-                Description = reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
-                Price = reader.GetDecimal(5),
-                StockQuantity = reader.GetInt32(6),
-                ImagePath = reader.IsDBNull(7) ? string.Empty : reader.GetString(7)
+                ProductId = (int)reader["ProductId"],
+                CategoryId = (int)reader["CategoryId"],
+                Name = reader["Name"].ToString()!,
+                Description = reader["Description"] == DBNull.Value ? "" : reader["Description"].ToString()!,
+                Price = (decimal)reader["Price"],
+                StockQuantity = (int)reader["StockQuantity"],
+                ImagePath = reader["ImagePath"] == DBNull.Value ? "" : reader["ImagePath"].ToString()!
             });
         }
 
@@ -326,14 +318,14 @@ public class AdminController : Controller
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using var cmd = new SqlCommand("SELECT CategoryId, Name FROM dbo.Category ORDER BY CategoryId", conn);
+        using var cmd = new SqlCommand("SELECT * FROM dbo.Category ORDER BY CategoryId", conn);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
             categories.Add(new Category
             {
-                CategoryId = reader.GetInt32(0),
-                Name = reader.GetString(1)
+                CategoryId = (int)reader["CategoryId"],
+                Name = reader["Name"].ToString()!
             });
         }
 

@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
+// Displays the home page with featured products and categories
 public class HomeController : Controller
 {
     private readonly string _connStr;
@@ -21,33 +22,35 @@ public class HomeController : Controller
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using (var cmd = new SqlCommand("SELECT TOP 6 ProductId, CategoryId, Name, ISNULL(Description, ''), Price, StockQuantity, ISNULL(ImagePath, '') FROM dbo.Product ORDER BY ProductId", conn))
+        // Load top 6 featured products
+        using (var cmd = new SqlCommand("SELECT TOP 6 * FROM dbo.Product ORDER BY ProductId", conn))
         using (var reader = cmd.ExecuteReader())
         {
             while (reader.Read())
             {
                 featured.Add(new Product
                 {
-                    ProductId = reader.GetInt32(0),
-                    CategoryId = reader.GetInt32(1),
-                    Name = reader.GetString(2),
-                    Description = reader.GetString(3),
-                    Price = reader.GetDecimal(4),
-                    StockQuantity = reader.GetInt32(5),
-                    ImagePath = reader.GetString(6)
+                    ProductId = (int)reader["ProductId"],
+                    CategoryId = (int)reader["CategoryId"],
+                    Name = reader["Name"].ToString()!,
+                    Description = reader["Description"] == DBNull.Value ? "" : reader["Description"].ToString()!,
+                    Price = (decimal)reader["Price"],
+                    StockQuantity = (int)reader["StockQuantity"],
+                    ImagePath = reader["ImagePath"] == DBNull.Value ? "" : reader["ImagePath"].ToString()!
                 });
             }
         }
 
-        using (var cmd = new SqlCommand("SELECT CategoryId, Name FROM dbo.Category ORDER BY CategoryId", conn))
+        // Load all categories
+        using (var cmd = new SqlCommand("SELECT * FROM dbo.Category ORDER BY CategoryId", conn))
         using (var reader = cmd.ExecuteReader())
         {
             while (reader.Read())
             {
                 categories.Add(new Category
                 {
-                    CategoryId = reader.GetInt32(0),
-                    Name = reader.GetString(1)
+                    CategoryId = (int)reader["CategoryId"],
+                    Name = reader["Name"].ToString()!
                 });
             }
         }

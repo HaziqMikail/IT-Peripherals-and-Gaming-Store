@@ -6,6 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
+// Handles delivery form, simulated payment, and order confirmation
 public class CheckoutController : Controller
 {
     private readonly string _connStr;
@@ -19,9 +20,7 @@ public class CheckoutController : Controller
     public IActionResult Index()
     {
         if (HttpContext.Session.GetString("UserRole") == "Admin")
-        {
             return RedirectToAction("Dashboard", "Admin");
-        }
 
         if (HttpContext.Session.GetInt32("UserId") == null)
         {
@@ -36,12 +35,13 @@ public class CheckoutController : Controller
             return RedirectToAction("Index", "Cart");
         }
 
-        var subtotal = cart.Sum(i => i.Price * i.Quantity);
-        var discount = CartController.CalculateBundleDiscount(cart, subtotal);
+        decimal subtotal = cart.Sum(i => i.Price * i.Quantity);
+        // Business Feature 1: Apply 10% Gaming Setup Bundle discount if eligible
+        decimal discount = CartController.CalculateBundleDiscount(cart, subtotal);
 
         var model = new CheckoutViewModel
         {
-            DeliveryName = HttpContext.Session.GetString("UserName") ?? string.Empty,
+            DeliveryName = HttpContext.Session.GetString("UserName") ?? "",
             Subtotal = subtotal,
             BundleDiscount = discount,
             Total = subtotal - discount
@@ -53,11 +53,9 @@ public class CheckoutController : Controller
     [HttpPost]
     public IActionResult Index(CheckoutViewModel model)
     {
-        var userId = HttpContext.Session.GetInt32("UserId");
+        int? userId = HttpContext.Session.GetInt32("UserId");
         if (userId == null)
-        {
             return RedirectToAction("Login", "Account");
-        }
 
         var cart = GetCart();
         if (!cart.Any())
@@ -66,18 +64,18 @@ public class CheckoutController : Controller
             return RedirectToAction("Index", "Cart");
         }
 
-        var subtotal = cart.Sum(i => i.Price * i.Quantity);
-        var discount = CartController.CalculateBundleDiscount(cart, subtotal);
+        decimal subtotal = cart.Sum(i => i.Price * i.Quantity);
+        // Business Feature 1: Apply 10% Gaming Setup Bundle discount if eligible
+        decimal discount = CartController.CalculateBundleDiscount(cart, subtotal);
         model.Subtotal = subtotal;
         model.BundleDiscount = discount;
         model.Total = subtotal - discount;
 
         if (!ModelState.IsValid)
-        {
             return View(model);
-        }
 
-        var itemsJson = JsonSerializer.Serialize(cart.Select(c => new
+        // Convert cart items to JSON for usp_PlaceOrder
+        string itemsJson = JsonSerializer.Serialize(cart.Select(c => new
         {
             c.ProductId,
             c.Quantity,
@@ -110,6 +108,7 @@ public class CheckoutController : Controller
         }
     }
 
+    // Show order summary after checkout
     public IActionResult Confirmation(int id)
     {
         Order? order = null;
@@ -117,7 +116,7 @@ public class CheckoutController : Controller
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using (var cmd = new SqlCommand(@"SELECT o.OrderId, o.UserId, ISNULL(o.DeliveryName, u.FullName), o.OrderDate, o.TotalAmount, o.Status
+        using (var cmd = new SqlCommand(@"SELECT o.OrderId, o.UserId, ISNULL(o.DeliveryName, u.FullName) AS CustomerName, o.OrderDate, o.TotalAmount, o.Status
                                           FROM dbo.Orders o
                                           INNER JOIN dbo.AppUser u ON o.UserId = u.UserId
                                           WHERE o.OrderId = @Id", conn))
@@ -128,22 +127,19 @@ public class CheckoutController : Controller
             {
                 order = new Order
                 {
-                    OrderId = reader.GetInt32(0),
-                    UserId = reader.GetInt32(1),
-                    CustomerName = reader.GetString(2),
-                    OrderDate = reader.GetDateTime(3),
-                    TotalAmount = reader.GetDecimal(4),
-                    Status = reader.GetString(5)
+                    OrderId = (int)reader["OrderId"],
+                    UserId = (int)reader["UserId"],
+                    CustomerName = reader["CustomerName"].ToString()!,
+                    OrderDate = (DateTime)reader["OrderDate"],
+                    TotalAmount = (decimal)reader["TotalAmount"],
+                    Status = reader["Status"].ToString()!
                 };
             }
         }
 
-        if (order == null)
-        {
-            return NotFound();
-        }
+        if (order == null) return NotFound();
 
-        using (var itemCmd = new SqlCommand(@"SELECT oi.OrderItemId, oi.OrderId, oi.ProductId, p.Name, oi.Quantity, oi.UnitPrice
+        using (var itemCmd = new SqlCommand(@"SELECT oi.*, p.Name AS ProductName
                                               FROM dbo.OrderItem oi
                                               INNER JOIN dbo.Product p ON oi.ProductId = p.ProductId
                                               WHERE oi.OrderId = @Id", conn))
@@ -154,12 +150,12 @@ public class CheckoutController : Controller
             {
                 order.Items.Add(new OrderItem
                 {
-                    OrderItemId = reader.GetInt32(0),
-                    OrderId = reader.GetInt32(1),
-                    ProductId = reader.GetInt32(2),
-                    ProductName = reader.GetString(3),
-                    Quantity = reader.GetInt32(4),
-                    UnitPrice = reader.GetDecimal(5)
+                    OrderItemId = (int)reader["OrderItemId"],
+                    OrderId = (int)reader["OrderId"],
+                    ProductId = (int)reader["ProductId"],
+                    ProductName = reader["ProductName"].ToString()!,
+                    Quantity = (int)reader["Quantity"],
+                    UnitPrice = (decimal)reader["UnitPrice"]
                 });
             }
         }

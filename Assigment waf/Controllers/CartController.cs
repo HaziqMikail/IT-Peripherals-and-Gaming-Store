@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
+// Manages the shopping cart stored in session
 public class CartController : Controller
 {
     private readonly string _connStr;
@@ -17,9 +18,7 @@ public class CartController : Controller
     public IActionResult Index()
     {
         if (HttpContext.Session.GetString("UserRole") == "Admin")
-        {
             return RedirectToAction("Dashboard", "Admin");
-        }
 
         if (HttpContext.Session.GetInt32("UserId") == null)
         {
@@ -28,8 +27,8 @@ public class CartController : Controller
         }
 
         var cart = GetCart();
-        var subtotal = cart.Sum(i => i.Price * i.Quantity);
-        var discount = CalculateBundleDiscount(cart, subtotal);
+        decimal subtotal = cart.Sum(i => i.Price * i.Quantity);
+        decimal discount = CalculateBundleDiscount(cart, subtotal);
 
         ViewBag.Subtotal = subtotal;
         ViewBag.BundleDiscount = discount;
@@ -42,9 +41,7 @@ public class CartController : Controller
     public IActionResult Add(int productId, int quantity = 1)
     {
         if (HttpContext.Session.GetString("UserRole") == "Admin")
-        {
             return RedirectToAction("Dashboard", "Admin");
-        }
 
         if (HttpContext.Session.GetInt32("UserId") == null)
         {
@@ -53,22 +50,23 @@ public class CartController : Controller
         }
 
         var product = GetProductById(productId);
-        if (product == null || product.StockQuantity < quantity || quantity < 1)
+        if (product == null || quantity < 1 || product.StockQuantity < quantity)
         {
             TempData["Error"] = "Product unavailable or insufficient stock.";
             return RedirectToAction("Index", "Product");
         }
 
         var cart = GetCart();
-        var existing = cart.FirstOrDefault(c => c.ProductId == productId);
-        if (existing != null)
+        var item = cart.FirstOrDefault(c => c.ProductId == productId);
+
+        if (item != null)
         {
-            if (existing.Quantity + quantity > product.StockQuantity)
+            if (item.Quantity + quantity > product.StockQuantity)
             {
                 TempData["Error"] = $"Only {product.StockQuantity} unit(s) available in stock.";
                 return RedirectToAction("Index");
             }
-            existing.Quantity += quantity;
+            item.Quantity += quantity;
         }
         else
         {
@@ -92,6 +90,7 @@ public class CartController : Controller
     {
         var cart = GetCart();
         var item = cart.FirstOrDefault(c => c.ProductId == productId);
+
         if (item != null)
         {
             var product = GetProductById(productId);
@@ -135,15 +134,16 @@ public class CartController : Controller
 
         return new Product
         {
-            ProductId = reader.GetInt32(0),
-            CategoryId = reader.GetInt32(1),
-            Name = reader.GetString(2),
-            Price = reader.GetDecimal(3),
-            StockQuantity = reader.GetInt32(4)
+            ProductId = (int)reader["ProductId"],
+            CategoryId = (int)reader["CategoryId"],
+            Name = reader["Name"].ToString()!,
+            Price = (decimal)reader["Price"],
+            StockQuantity = (int)reader["StockQuantity"]
         };
     }
 
-    public List<CartItem> GetCart()
+    // Read cart list from session JSON
+    private List<CartItem> GetCart()
     {
         var json = HttpContext.Session.GetString("Cart");
         return string.IsNullOrEmpty(json)
@@ -151,11 +151,12 @@ public class CartController : Controller
             : JsonSerializer.Deserialize<List<CartItem>>(json) ?? new List<CartItem>();
     }
 
-    public void SaveCart(List<CartItem> cart)
+    private void SaveCart(List<CartItem> cart)
     {
         HttpContext.Session.SetString("Cart", JsonSerializer.Serialize(cart));
     }
 
+    // Business Feature 1: 10% Gaming Setup Bundle discount (Keyboard + Mouse + Headset)
     public static decimal CalculateBundleDiscount(List<CartItem> cart, decimal subtotal)
     {
         bool hasKeyboard = cart.Any(c => c.CategoryId == 1);

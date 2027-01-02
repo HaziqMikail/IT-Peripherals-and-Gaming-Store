@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
+// Handles product catalogue filtering, sorting, and details
 public class ProductController : Controller
 {
     private readonly string _connStr;
@@ -21,31 +22,26 @@ public class ProductController : Controller
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        var sql = @"SELECT ProductId, CategoryId, Name, ISNULL(Description, ''), Price, StockQuantity, ISNULL(ImagePath, '')
-                    FROM dbo.Product
-                    WHERE 1=1";
-
+        // Build filter query
+        string sql = "SELECT * FROM dbo.Product WHERE 1=1";
         using var cmd = new SqlCommand();
         cmd.Connection = conn;
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             sql += " AND (Name LIKE @Search OR Description LIKE @Search)";
-            cmd.Parameters.AddWithValue("@Search", $"%{search.Trim()}%");
+            cmd.Parameters.AddWithValue("@Search", "%" + search.Trim() + "%");
         }
-
-        if (categoryId.HasValue && categoryId.Value > 0)
+        if (categoryId > 0)
         {
             sql += " AND CategoryId = @CategoryId";
             cmd.Parameters.AddWithValue("@CategoryId", categoryId.Value);
         }
-
         if (minPrice.HasValue)
         {
             sql += " AND Price >= @MinPrice";
             cmd.Parameters.AddWithValue("@MinPrice", minPrice.Value);
         }
-
         if (maxPrice.HasValue)
         {
             sql += " AND Price <= @MaxPrice";
@@ -66,26 +62,26 @@ public class ProductController : Controller
             {
                 products.Add(new Product
                 {
-                    ProductId = reader.GetInt32(0),
-                    CategoryId = reader.GetInt32(1),
-                    Name = reader.GetString(2),
-                    Description = reader.GetString(3),
-                    Price = reader.GetDecimal(4),
-                    StockQuantity = reader.GetInt32(5),
-                    ImagePath = reader.GetString(6)
+                    ProductId = (int)reader["ProductId"],
+                    CategoryId = (int)reader["CategoryId"],
+                    Name = reader["Name"].ToString()!,
+                    Description = reader["Description"] == DBNull.Value ? "" : reader["Description"].ToString()!,
+                    Price = (decimal)reader["Price"],
+                    StockQuantity = (int)reader["StockQuantity"],
+                    ImagePath = reader["ImagePath"] == DBNull.Value ? "" : reader["ImagePath"].ToString()!
                 });
             }
         }
 
-        using (var catCmd = new SqlCommand("SELECT CategoryId, Name FROM dbo.Category ORDER BY CategoryId", conn))
+        using (var catCmd = new SqlCommand("SELECT * FROM dbo.Category ORDER BY CategoryId", conn))
         using (var reader = catCmd.ExecuteReader())
         {
             while (reader.Read())
             {
                 categories.Add(new Category
                 {
-                    CategoryId = reader.GetInt32(0),
-                    Name = reader.GetString(1)
+                    CategoryId = (int)reader["CategoryId"],
+                    Name = reader["Name"].ToString()!
                 });
             }
         }
@@ -102,33 +98,28 @@ public class ProductController : Controller
 
     public IActionResult Details(int id)
     {
-        Product? product = null;
-
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using var cmd = new SqlCommand("SELECT ProductId, CategoryId, Name, ISNULL(Description, ''), Price, StockQuantity, ISNULL(ImagePath, '') FROM dbo.Product WHERE ProductId = @Id", conn);
+        using var cmd = new SqlCommand("SELECT * FROM dbo.Product WHERE ProductId = @Id", conn);
         cmd.Parameters.AddWithValue("@Id", id);
 
         using var reader = cmd.ExecuteReader();
-        if (reader.Read())
-        {
-            product = new Product
-            {
-                ProductId = reader.GetInt32(0),
-                CategoryId = reader.GetInt32(1),
-                Name = reader.GetString(2),
-                Description = reader.GetString(3),
-                Price = reader.GetDecimal(4),
-                StockQuantity = reader.GetInt32(5),
-                ImagePath = reader.GetString(6)
-            };
-        }
-
-        if (product == null)
+        if (!reader.Read())
         {
             return NotFound();
         }
+
+        var product = new Product
+        {
+            ProductId = (int)reader["ProductId"],
+            CategoryId = (int)reader["CategoryId"],
+            Name = reader["Name"].ToString()!,
+            Description = reader["Description"] == DBNull.Value ? "" : reader["Description"].ToString()!,
+            Price = (decimal)reader["Price"],
+            StockQuantity = (int)reader["StockQuantity"],
+            ImagePath = reader["ImagePath"] == DBNull.Value ? "" : reader["ImagePath"].ToString()!
+        };
 
         return View(product);
     }

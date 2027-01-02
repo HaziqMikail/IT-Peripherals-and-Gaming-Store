@@ -6,6 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
+// Handles user registration, login, and logout
 public class AccountController : Controller
 {
     private readonly string _connStr;
@@ -16,22 +17,17 @@ public class AccountController : Controller
     }
 
     [HttpGet]
-    public IActionResult Register()
-    {
-        return View(new RegisterViewModel());
-    }
+    public IActionResult Register() => View(new RegisterViewModel());
 
     [HttpPost]
     public IActionResult Register(RegisterViewModel model)
     {
-        if (!ModelState.IsValid)
-        {
-            return View(model);
-        }
+        if (!ModelState.IsValid) return View(model);
 
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
+        // Check if email already exists
         using (var checkCmd = new SqlCommand("SELECT COUNT(1) FROM dbo.AppUser WHERE Email = @Email", conn))
         {
             checkCmd.Parameters.AddWithValue("@Email", model.Email.Trim());
@@ -64,24 +60,18 @@ public class AccountController : Controller
     }
 
     [HttpGet]
-    public IActionResult Login()
-    {
-        return View(new LoginViewModel());
-    }
+    public IActionResult Login() => View(new LoginViewModel());
 
     [HttpPost]
     public IActionResult Login(LoginViewModel model)
     {
-        if (!ModelState.IsValid)
-        {
-            return View(model);
-        }
+        if (!ModelState.IsValid) return View(model);
 
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
         AppUser? user = null;
-        using (var cmd = new SqlCommand("SELECT UserId, FullName, Email, PasswordHash, Role FROM dbo.AppUser WHERE Email = @Email", conn))
+        using (var cmd = new SqlCommand("SELECT * FROM dbo.AppUser WHERE Email = @Email", conn))
         {
             cmd.Parameters.AddWithValue("@Email", model.Email.Trim());
             using var reader = cmd.ExecuteReader();
@@ -89,11 +79,11 @@ public class AccountController : Controller
             {
                 user = new AppUser
                 {
-                    UserId = reader.GetInt32(0),
-                    FullName = reader.GetString(1),
-                    Email = reader.GetString(2),
-                    PasswordHash = reader.GetString(3),
-                    Role = reader.GetString(4)
+                    UserId = (int)reader["UserId"],
+                    FullName = reader["FullName"].ToString()!,
+                    Email = reader["Email"].ToString()!,
+                    PasswordHash = reader["PasswordHash"].ToString()!,
+                    Role = reader["Role"].ToString()!
                 };
             }
         }
@@ -103,11 +93,11 @@ public class AccountController : Controller
 
         if (!isValid || user == null)
         {
-            ModelState.AddModelError(string.Empty, "Invalid email or password.");
+            ModelState.AddModelError("", "Invalid email or password.");
             return View(model);
         }
 
-        // Upgrade legacy plain-text seeded password to SHA-256 hash on first login
+        // Upgrade seeded plain-text password to SHA-256 hash on first login
         if (user.PasswordHash == model.Password)
         {
             using var upgradeCmd = new SqlCommand("UPDATE dbo.AppUser SET PasswordHash = @Hash WHERE UserId = @Id", conn);
@@ -133,7 +123,8 @@ public class AccountController : Controller
         return RedirectToAction("Index", "Home");
     }
 
-    public static string HashPassword(string password)
+    // Hash password with SHA-256 before storing or comparing
+    private static string HashPassword(string password)
     {
         byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(password));
         return Convert.ToHexString(bytes);

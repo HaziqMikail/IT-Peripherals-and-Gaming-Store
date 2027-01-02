@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Assigment_waf.Controllers;
 
+// Shows past orders for the logged-in customer
 public class OrderController : Controller
 {
     private readonly string _connStr;
@@ -16,11 +17,9 @@ public class OrderController : Controller
     public IActionResult History()
     {
         if (HttpContext.Session.GetString("UserRole") == "Admin")
-        {
             return RedirectToAction("Orders", "Admin");
-        }
 
-        var userId = HttpContext.Session.GetInt32("UserId");
+        int? userId = HttpContext.Session.GetInt32("UserId");
         if (userId == null)
         {
             TempData["Error"] = "Please log in to view your order history.";
@@ -32,10 +31,7 @@ public class OrderController : Controller
         using var conn = new SqlConnection(_connStr);
         conn.Open();
 
-        using (var cmd = new SqlCommand(@"SELECT OrderId, UserId, OrderDate, TotalAmount, Status
-                                          FROM dbo.Orders
-                                          WHERE UserId = @UserId
-                                          ORDER BY OrderDate DESC", conn))
+        using (var cmd = new SqlCommand("SELECT * FROM dbo.Orders WHERE UserId = @UserId ORDER BY OrderDate DESC", conn))
         {
             cmd.Parameters.AddWithValue("@UserId", userId.Value);
             using var reader = cmd.ExecuteReader();
@@ -43,33 +39,35 @@ public class OrderController : Controller
             {
                 orders.Add(new Order
                 {
-                    OrderId = reader.GetInt32(0),
-                    UserId = reader.GetInt32(1),
-                    OrderDate = reader.GetDateTime(2),
-                    TotalAmount = reader.GetDecimal(3),
-                    Status = reader.GetString(4)
+                    OrderId = (int)reader["OrderId"],
+                    UserId = (int)reader["UserId"],
+                    OrderDate = (DateTime)reader["OrderDate"],
+                    TotalAmount = (decimal)reader["TotalAmount"],
+                    Status = reader["Status"].ToString()!
                 });
             }
         }
 
+        // Load items for each order
         foreach (var order in orders)
         {
-            using var itemCmd = new SqlCommand(@"SELECT oi.OrderItemId, oi.OrderId, oi.ProductId, p.Name, oi.Quantity, oi.UnitPrice
+            using var itemCmd = new SqlCommand(@"SELECT oi.*, p.Name AS ProductName
                                                  FROM dbo.OrderItem oi
                                                  INNER JOIN dbo.Product p ON oi.ProductId = p.ProductId
                                                  WHERE oi.OrderId = @OrderId", conn);
             itemCmd.Parameters.AddWithValue("@OrderId", order.OrderId);
+
             using var reader = itemCmd.ExecuteReader();
             while (reader.Read())
             {
                 order.Items.Add(new OrderItem
                 {
-                    OrderItemId = reader.GetInt32(0),
-                    OrderId = reader.GetInt32(1),
-                    ProductId = reader.GetInt32(2),
-                    ProductName = reader.GetString(3),
-                    Quantity = reader.GetInt32(4),
-                    UnitPrice = reader.GetDecimal(5)
+                    OrderItemId = (int)reader["OrderItemId"],
+                    OrderId = (int)reader["OrderId"],
+                    ProductId = (int)reader["ProductId"],
+                    ProductName = reader["ProductName"].ToString()!,
+                    Quantity = (int)reader["Quantity"],
+                    UnitPrice = (decimal)reader["UnitPrice"]
                 });
             }
         }

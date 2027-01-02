@@ -1,21 +1,19 @@
 namespace Assigment_waf.Models;
 
+// Maps to dbo.Category table
 public class Category
 {
     public int CategoryId { get; set; }
     public string Name { get; set; } = string.Empty;
 
-    public static List<Category> All { get; } = new()
+    // Helper to display category name from CategoryId
+    public static string GetName(int categoryId) => categoryId switch
     {
-        new Category { CategoryId = 1, Name = "Keyboards" },
-        new Category { CategoryId = 2, Name = "Mice" },
-        new Category { CategoryId = 3, Name = "Headsets" },
-        new Category { CategoryId = 4, Name = "Monitors" },
-        new Category { CategoryId = 5, Name = "Gaming Accessories" }
+        1 => "Keyboards",
+        2 => "Mice",
+        3 => "Headsets",
+        4 => "Monitors",
+        5 => "Gaming Accessories",
+        _ => "Other"
     };
-
-    public static string GetName(int categoryId)
-    {
-        return All.FirstOrDefault(c => c.CategoryId == categoryId)?.Name ?? "Other";
-    }
 }

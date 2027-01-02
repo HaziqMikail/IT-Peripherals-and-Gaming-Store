@@ -1,5 +1,6 @@
 namespace Assigment_waf.Models;
 
+// Maps to dbo.OrderItem table
 public class OrderItem
 {
     public int OrderItemId { get; set; }
@@ -10,6 +11,7 @@ public class OrderItem
     public decimal UnitPrice { get; set; }
 }
 
+// Item stored inside the session shopping cart
 public class CartItem
 {
     public int ProductId { get; set; }
